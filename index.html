@@ -4233,6 +4233,17 @@
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+    // ค่าการเชื่อมต่อฐานข้อมูลคลาวด์หลักของโรงเรียน (สำหรับใช้งานออนไลน์บน GitHub Pages / เว็บจริง)
+    const DEFAULT_SCHOOL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBx3WjAEBBaPj2eYfsaAN5WV9kbwpyWugI",
+      authDomain: "school-timetable-system-3d7af.firebaseapp.com",
+      projectId: "school-timetable-system-3d7af",
+      storageBucket: "school-timetable-system-3d7af.firebasestorage.app",
+      messagingSenderId: "796137789953",
+      appId: "1:796137789953:web:d687b62931eebce7bc3e00",
+      measurementId: "G-HB7DH3N3QB"
+    };
+
     let fbApp = null;
     let fbAuth = null;
     let fbDb = null;
@@ -4249,7 +4260,7 @@
           console.error('Invalid __firebase_config:', e);
         }
       }
-      // 2. ตรวจสอบค่าจาก URL Hash (#cloud=...) กรณีแชร์ลิงก์ออนไลน์ภายนอก
+      // 2. ตรวจสอบค่าจาก URL Hash (#cloud=...) กรณีต้องการสลับไปใช้โปรเจกต์อื่นชั่วคราว
       const hash = window.location.hash || '';
       const match = hash.match(/cloud=([A-Za-z0-9+/=]+)/);
       if (match && match[1]) {
@@ -4259,7 +4270,8 @@
           console.error('Invalid hash cloud config:', e);
         }
       }
-      return null;
+      // 3. ใช้ค่าการเชื่อมต่อของโรงเรียนที่ฝังไว้เป็นค่าเริ่มต้นเมื่อเปิดผ่านเว็บจริง (GitHub Pages)
+      return DEFAULT_SCHOOL_FIREBASE_CONFIG;
     }
 
     function setSyncStatus(state, label) {
@@ -4369,13 +4381,23 @@
           (error) => {
             console.error('Real-time snapshot error:', error);
             isCloudReady = false;
-            setSyncStatus('offline', 'ขาดการเชื่อมต่อ Real-time');
+            if (error && error.code === 'permission-denied') {
+              setSyncStatus('offline', 'ติดสิทธิ์ Firestore Rules');
+              showToast('เชื่อมต่อโปรเจกต์แล้ว แต่ติดสิทธิ์ Firestore Rules (กรุณาเปิดสิทธิ์อ่าน/เขียนในแท็บ Rules)', 'error');
+            } else {
+              setSyncStatus('offline', 'ขาดการเชื่อมต่อ Real-time');
+            }
           }
         );
       } catch (err) {
         console.error('Cloud connection initialization error:', err);
         isCloudReady = false;
-        setSyncStatus('offline', 'เชื่อมต่อคลาวด์ไม่สำเร็จ');
+        if (err && err.code === 'auth/configuration-not-found') {
+          setSyncStatus('offline', 'ยังไม่เปิด Anonymous Auth');
+          showToast('กรุณาเปิดใช้งาน Anonymous ในเมนู Authentication > Sign-in method ก่อน', 'error');
+        } else {
+          setSyncStatus('offline', 'เชื่อมต่อคลาวด์ไม่สำเร็จ');
+        }
       }
     }
 
